@@ -1,0 +1,247 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum BillingCycle {
+  DAILY
+  MONTHLY
+  YEARLY
+}
+
+enum SubStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+}
+
+enum ScheduleType {
+  DAILY
+  WEEKLY
+}
+
+enum ProductType {
+  DIGITAL
+}
+
+enum OrderStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum LicenseStatus {
+  ACTIVE
+  EXPIRED
+}
+
+enum DeviceType {
+  Laptop
+  Desktop
+  Server
+}
+
+enum AmcStatus {
+  ACTIVE
+  EXPIRED
+}
+
+enum VisitStatus {
+  PENDING
+  COMPLETED
+}
+
+enum ReminderType {
+  SUBSCRIPTION
+  LICENSE
+  AMC
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  phone     String?
+  password  String
+  role      Role     @default(CUSTOMER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  addresses     Address[]
+  payments      Payment[]
+  subscriptions Subscription[]
+  orders        Order[]
+  licenses      License[]
+  devices       Device[]
+  amcContracts  AMCContract[]
+  reminders     Reminder[]
+}
+
+model Address {
+  id            String   @id @default(uuid())
+  userId        String
+  addressLine   String
+  city          String
+  state         String
+  pincode       String
+  createdAt     DateTime @default(now())
+
+  user          User           @relation(fields: [userId], references: [id])
+  subscriptions Subscription[]
+}
+
+model Plan {
+  id               String       @id @default(uuid())
+  name             String
+  description      String?
+  price            Float
+  billingCycle     BillingCycle
+  razorpayPlanId   String?
+  createdAt        DateTime     @default(now())
+
+  subscriptions    Subscription[]
+}
+
+model Subscription {
+  id                     String        @id @default(uuid())
+  userId                 String
+  planId                 String
+  addressId              String?
+  razorpaySubscriptionId String?       @unique
+  status                 SubStatus     @default(ACTIVE)
+  startDate              DateTime
+  endDate                DateTime?
+  scheduleType           ScheduleType?
+  createdAt              DateTime      @default(now())
+
+  user                   User      @relation(fields: [userId], references: [id])
+  plan                   Plan      @relation(fields: [planId], references: [id])
+  address                Address?  @relation(fields: [addressId], references: [id])
+  payments               Payment[]
+}
+
+model Product {
+  id          String      @id @default(uuid())
+  name        String
+  description String?
+  price       Float
+  type        ProductType @default(DIGITAL)
+  createdAt   DateTime    @default(now())
+
+  orderItems  OrderItem[]
+  licenses    License[]
+}
+
+model Order {
+  id          String      @id @default(uuid())
+  userId      String
+  totalAmount Float
+  status      OrderStatus @default(PENDING)
+  paymentId   String?
+  createdAt   DateTime    @default(now())
+
+  user        User        @relation(fields: [userId], references: [id])
+  orderItems  OrderItem[]
+  payments    Payment[]
+}
+
+model OrderItem {
+  id        String   @id @default(uuid())
+  orderId   String
+  productId String
+  quantity  Int
+  price     Float
+
+  order     Order    @relation(fields: [orderId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model License {
+  id          String        @id @default(uuid())
+  productId   String
+  userId      String
+  licenseKey  String        @unique
+  issuedAt    DateTime      @default(now())
+  expiryDate  DateTime?
+  status      LicenseStatus @default(ACTIVE)
+
+  product     Product       @relation(fields: [productId], references: [id])
+  user        User          @relation(fields: [userId], references: [id])
+}
+
+model Device {
+  id           String      @id @default(uuid())
+  userId       String
+  deviceType   DeviceType
+  brand        String
+  model        String
+  serialNumber String
+  createdAt    DateTime    @default(now())
+
+  user         User          @relation(fields: [userId], references: [id])
+  contracts    AMCContract[]
+}
+
+model AMCContract {
+  id        String    @id @default(uuid())
+  userId    String
+  deviceId  String
+  startDate DateTime
+  endDate   DateTime
+  price     Float
+  status    AmcStatus @default(ACTIVE)
+  createdAt DateTime  @default(now())
+
+  user      User           @relation(fields: [userId], references: [id])
+  device    Device         @relation(fields: [deviceId], references: [id])
+  visits    ServiceVisit[]
+  payments  Payment[]
+}
+
+model ServiceVisit {
+  id         String      @id @default(uuid())
+  contractId String
+  visitDate  DateTime
+  notes      String?
+  status     VisitStatus @default(PENDING)
+
+  contract   AMCContract @relation(fields: [contractId], references: [id])
+}
+
+model Payment {
+  id                 String   @id @default(uuid())
+  userId             String
+  subscriptionId     String?
+  orderId            String?
+  amcContractId      String?
+  razorpayPaymentId  String   @unique
+  amount             Float
+  status             String
+  createdAt          DateTime @default(now())
+
+  user               User          @relation(fields: [userId], references: [id])
+  subscription       Subscription? @relation(fields: [subscriptionId], references: [id])
+  order              Order?        @relation(fields: [orderId], references: [id])
+  amcContract        AMCContract?  @relation(fields: [amcContractId], references: [id])
+}
+
+model Reminder {
+  id          String       @id @default(uuid())
+  userId      String
+  type        ReminderType
+  referenceId String
+  scheduledAt DateTime
+  sent        Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+
+  user        User         @relation(fields: [userId], references: [id])
+}

@@ -1,0 +1,6 @@
+{
+  "name": "TechServe Service Platform",
+  "description": "Modular backend for facilities management, software licenses, and computer AMC with Razorpay integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
